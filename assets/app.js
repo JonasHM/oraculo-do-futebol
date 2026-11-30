@@ -65,13 +65,13 @@ function simulate(){
   title[idx[0]]++;for(let p=16;p<N;p++)z4[idx[p]]++;
   const ch={};
   for(const c of CUPORDER){const S=CUPS[c].semis;const w1=tie(S[0]),w2=tie(S[1]);let champ,vice;
-   if(cupFixed[c]!==null){champ=cupFixed[c];vice=(champ===S[0].a||champ===S[0].b)?w2:w1;}else{[champ,vice]=fin(w1,w2);}
+   if(CUPS[c].campeao){champ=CUPS[c].campeao;vice=CUPS[c].vice;}else if(cupFixed[c]!==null){champ=cupFixed[c];vice=(champ===S[0].a||champ===S[0].b)?w2:w1;}else{[champ,vice]=fin(w1,w2);}
    ch[c]=[champ,vice];cupCnt[c][champ]=(cupCnt[c][champ]||0)+1;for(const f of [w1,w2])cupFin[c][f]=(cupFin[c][f]||0)+1;
    if(champ in IX&&pos[IX[champ]]<5)rep[c]++;}
-  // Libertadores 2027 (regra CBF 2026): 5 vagas pela tabela + campeão e vice da Copa do Brasil; campeões brasileiros da Libertadores e da Sul-Americana somam vaga; quem já tem vaga repassa ao próximo.
+  // Libertadores 2027 (regra CBF 2026): 5 vagas pela tabela + campeão e vice da Copa do Brasil; campeões brasileiros da Libertadores e da Sul-Americana somam vaga; quem já tem vaga repassa ao próximo. Finalista da Copa do Brasil rebaixado perde a vaga (art. 4º, §§ 7º e 9º), que vai ao melhor colocado ainda sem vaga.
   Q.fill(0);let slots=7,count=0;const special=[ch["Copa do Brasil"][0],ch["Copa do Brasil"][1]];
   for(const c of ["Libertadores","Sul-Americana"])if(ch[c][0] in IX){special.push(ch[c][0]);slots++;}
-  for(const n of special){const i=IX[n];if(i!==undefined&&!Q[i]){Q[i]=1;count++;}}
+  for(const n of special){const i=IX[n];if(i!==undefined&&!Q[i]&&!(pos[i]>=16&&special.indexOf(n)<2)){Q[i]=1;count++;}}
   let c_=0;for(let p=0;p<N&&count<slots;p++){const t=idx[p];if(!Q[t]){Q[t]=1;count++;c_=p+1;}}
   cut[c_]++;
   let ns=0;for(let p=0;p<16&&ns<6;p++){const t=idx[p];if(!Q[t]){sula[t]++;ns++;}}
@@ -104,7 +104,7 @@ function renderCut(cut){let best=0;for(let g=1;g<cut.length;g++)if(cut[g]>cut[be
 function renderFixtures(){$("fixtures").innerHTML=R32.map(k=>{const f=FX[k],h=f.h,a=f.a,v=fixed[k];
  const b=(val,txt)=>`<button type="button" data-m="${k}" data-v="${val}" aria-pressed="${String(val==="auto"?v===undefined:v===val)}">${txt}</button>`;
  return`<div class="fxrow"><div class="fxhead"><span>${esc(T(h).name)} x ${esc(T(a).name)}</span><span class="muted">${esc(f.data)}</span></div>${wdlBar(T(h).name,T(a).name,T(h).code,T(a).code,dA(h,a))}<div class="seg" role="group" aria-label="Resultado de ${esc(T(h).name)} x ${esc(T(a).name)}">${b("auto","Modelo")}${b(0,T(h).code)}${b(1,"Empate")}${b(2,T(a).code)}</div></div>`;}).join("");}
-function renderCups(cp){$("cups").innerHTML=CUPORDER.map(c=>{const S=CUPS[c].semis,v=cupFixed[c],names=S.flatMap(t=>t.vencedor?[t.vencedor]:[t.a,t.b]);
+function renderCups(cp){$("cups").innerHTML=CUPORDER.map(c=>{if(CUPS[c].campeao)return`<div class="fxrow"><div class="fxhead"><span>${c} · campeão</span><span class="muted">${esc(CUPS[c].campeao)}</span></div><div class="note">${esc(CUPS[c].placar||"")}</div></div>`;const S=CUPS[c].semis,v=cupFixed[c],names=S.flatMap(t=>t.vencedor?[t.vencedor]:[t.a,t.b]);
  const desc=S.map(t=>t.vencedor?`${code(t.vencedor)} na final`:`${code(t.a)} x ${code(t.b)}${t.ida?` (ida ${t.ida[0]}–${t.ida[1]})`:""}`).join(" · ");
  const b=(val,txt,title)=>`<button type="button" data-c="${c}" data-v="${esc(val)}" title="${esc(title)}" aria-pressed="${String(val==="auto"?v===null:v===val)}">${txt}</button>`;
  const lead=cp?Object.entries(cp[c]).sort((x,y)=>y[1]-x[1])[0]:null;
@@ -208,36 +208,38 @@ function renderAcerto(){const BT=DATA.bt2026;if(!BT||!$("ac-kpis"))return;const 
   $("ac-eh").textContent=acS==="A"?"Chance de título antes de cada rodada":"Chance de acesso antes de cada rodada";
   $("ac-evol").innerHTML=`<svg viewBox="0 0 ${EW} ${EH}" role="img" aria-label="Evolução das chances">${[0,.25,.5,.75,1].map(v=>`<line x1="${el}" x2="${EW-er}" y1="${ey(v)}" y2="${ey(v)}" stroke="${col("--line")}"/><text x="${el-6}" y="${ey(v)+4}" text-anchor="end" font-size="10" fill="${col("--muted")}" font-family="IBM Plex Mono, monospace">${v*100}%</text>`).join("")}
    ${cl.map(([n,v],i)=>`<path d="${v.rodada.map((r,j)=>`${j?"L":"M"}${ex(r).toFixed(1)} ${ey(v[key][j]).toFixed(1)}`).join("")}" fill="none" stroke="${pal[i]}" stroke-width="2.2"/><text x="${EW-er+6}" y="${ey(v[key][v[key].length-1])+4+(i%2?6:-2)}" font-size="11" fill="${pal[i]}">${esc(n)} ${pct(v[key][v[key].length-1])}</text>`).join("")}
-   <text x="${(el+EW-er)/2}" y="${EH-4}" text-anchor="middle" font-size="10" fill="${col("--muted")}">rodada (antes de ser jogada)</text></svg><p class="note">Simulação do restante do campeonato antes de cada rodada, com as forças daquele momento e o calendário real. ${acS==="A"?"O Palmeiras foi o favorito da 1ª à 25ª rodada; o Flamengo assumiu antes da 26ª.":"Na Série B, sem histórico, o favorito trocou muitas vezes; o Novorizontino só se firmou na reta final."}</p>`;}
+   <text x="${(el+EW-er)/2}" y="${EH-4}" text-anchor="middle" font-size="10" fill="${col("--muted")}">rodada (antes de ser jogada)</text></svg><p class="note">Simulação do restante do campeonato antes de cada rodada, com as forças daquele momento e o calendário real. ${acS==="A"?"O Palmeiras foi o favorito da 1ª à 25ª rodada; o Flamengo assumiu antes da 26ª.":"Na Série B o favorito ao título trocou de mãos várias vezes (Sport, Criciúma, Juventude); o Novorizontino só se firmou a partir da 34ª rodada."}</p>`;}
  // jogos
  const J=S.jogos,rounds=[...new Set(J.map(j=>j[0]))].sort((a,b)=>b-a);if(acR===null||!rounds.includes(acR))acR=rounds[0];
  $("ac-r").innerHTML=rounds.map(r=>`<option value="${r}"${r===acR?" selected":""}>${r}ª</option>`).join("");
  const O=["Mandante","Empate","Visitante"];
  $("ac-jogos").innerHTML=`<thead><tr><th class="l">Jogo</th><th>Casa · Empate · Fora</th><th>Palpite</th><th>Placar</th><th>Acertou</th></tr></thead><tbody>${J.filter(j=>j[0]===acR).map(j=>{const p=[j[5],j[6],j[7]],k=p.indexOf(Math.max(...p)),y=j[3]>j[4]?0:j[3]===j[4]?1:2;
   return`<tr><td class="l"><b>${esc(j[1])}</b> x ${esc(j[2])}</td><td class="num">${p.map((x,i)=>i===y?`<b>${pct(x)}</b>`:pct(x)).join(" · ")}</td><td class="num">${O[k]}</td><td class="num"><b>${j[3]} x ${j[4]}</b></td><td class="${k===y?"ok":"no"}">${k===y?"Sim":"Não"}</td></tr>`;}).join("")}</tbody>`;
- $("ac-note").textContent=acS==="A"?"Série A: Dixon-Coles de memória longa (o motor do portal), reajustado antes de cada rodada com toda a base de 2003 a 2025 e os jogos de 2026 já disputados. Jogos adiados foram previstos com o que se sabia antes da sua própria data. A chance em negrito é a do resultado que aconteceu.":"Série B: a base não tem jogos da Série B antes de 2026, então o modelo começou a temporada sem saber nada (na 1ª rodada, todos os clubes iguais) e foi aprendendo só com os jogos da própria Série B. Por isso o turno foi fraco e o returno, bem melhor.";}
+ $("ac-note").textContent=acS==="A"?"Série A: Dixon-Coles de memória longa (o motor do portal), reajustado antes de cada rodada com toda a base de 2003 a 2025 e os jogos de 2026 já disputados. Jogos adiados foram previstos com o que se sabia antes da sua própria data. A chance em negrito é a do resultado que aconteceu.":"Série B: Dixon-Coles da própria Série B, reajustado antes de cada rodada com a base de 2013 a 2025 e os jogos de 2026 já disputados (meia-vida de 180 dias; quem caiu da A começa acima da média, quem subiu da C, abaixo). Sem o histórico, o mesmo teste dava 44,3% de acerto.";}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button[data-ac]");if(!b)return;acS=b.dataset.ac;acR=null;b.parentElement.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));renderAcerto();});
 $("ac-r").addEventListener("change",e=>{acR=+e.target.value;renderAcerto();});
 
 // ---------- Loteca ----------
 // 14 jogos: os 10 da 32ª rodada da Série A e 4 da 35ª da Série B (exemplo; a grade oficial sai no concurso da Caixa)
 // 14 jogos de exemplo: a próxima rodada da Série A e, para completar, a próxima da Série B (a grade oficial sai no concurso da Caixa)
-const _SB=DATA.serieB,_nb=Math.min(..._SB.fixtures.map(f=>f.r));
-const _la=FX.map((f,i)=>i).filter(i=>FX[i].r===NEXTA).slice(0,14),_lb=_SB.fixtures.map((f,i)=>i).filter(i=>_SB.fixtures[i].r===_nb).slice(0,14-_la.length);
+const _SB=DATA.serieB,_nb=_SB.fixtures.length?Math.min(..._SB.fixtures.map(f=>f.r)):0;
+const _la=FX.map((f,i)=>i).filter(i=>FX[i].r>=NEXTA).sort((x,y)=>FX[x].r-FX[y].r).slice(0,14),_lb=_SB.fixtures.map((f,i)=>i).filter(i=>_SB.fixtures[i].r===_nb).slice(0,14-_la.length);
 const LOT=[..._la.map(k=>{const d=dA(FX[k].h,FX[k].a);return{hn:T(FX[k].h).name,an:T(FX[k].a).name,p:[d.W,d.D,d.L]};}),
- ..._lb.map(k=>{const f=_SB.fixtures[k],t=_SB.teams,P=_SB.params,d=dist(Math.exp(P.mu+P.home+t[f.h].att-t[f.a].dfn),Math.exp(P.mu+t[f.a].att-t[f.h].dfn),P.rho);return{hn:t[f.h].name,an:t[f.a].name,p:[d.W,d.D,d.L]};})];
+ ..._lb.map(k=>{const f=_SB.fixtures[k],t=_SB.teams,P=_SB.params,d=dist(Math.exp(P.mu+P.home+t[f.h].att-t[f.a].dfn),Math.exp(P.mu+t[f.a].att-t[f.h].dfn),P.rho);return{hn:t[f.h].name,an:t[f.a].name,p:[d.W,d.D,d.L]};}),
+ ...(()=>{const c=CUPS["Copa do Brasil"];if(!c||c.campeao)return[];const [x,y]=c.semis.map(q=>TEAMS.findIndex(t=>t.name===q.vencedor));if(x<0||y<0)return[];const d=dist(Math.exp(MU+TEAMS[x].att-TEAMS[y].dfn),Math.exp(MU+TEAMS[y].att-TEAMS[x].dfn),RHO);return[{hn:TEAMS[x].name,an:TEAMS[y].name,p:[d.W,d.D,d.L]}];})()].slice(0,14);
+const NL=LOT.length;document.querySelectorAll('.nlot').forEach(e=>e.textContent=NL);document.querySelectorAll('.nlot1').forEach(e=>e.textContent=NL-1);
 const BUDGETS=[4,8,16,24,48,72,144,288,576,1728];
 let budget=16,picks=null,custom=false;
 const combosOf=pk=>pk.reduce((c,s)=>c*s.filter(Boolean).length,1);
 function optimize(maxPrice){let best=null;
  for(let d=0;d<=9;d++)for(let t=0;t<=6;t++){const comb=Math.pow(2,d)*Math.pow(3,t);if(comb>864||d+t>14)continue;const price=Math.max(4,2*comb);if(price>maxPrice)continue;
   let dp=new Map([["0,0",{v:0,ch:[]}]]);
-  for(let g=0;g<14;g++){const s=LOT[g].p.map((x,i)=>[x,i]).sort((a,b)=>b[0]-a[0]);const opts=[[0,0,Math.log(s[0][0])],[1,0,Math.log(s[0][0]+s[1][0])],[0,1,0]];
+  for(let g=0;g<NL;g++){const s=LOT[g].p.map((x,i)=>[x,i]).sort((a,b)=>b[0]-a[0]);const opts=[[0,0,Math.log(s[0][0])],[1,0,Math.log(s[0][0]+s[1][0])],[0,1,0]];
    const nd=new Map();for(const [k,st] of dp){const [cd,ct]=k.split(",").map(Number);for(const [od,ot,lv] of opts){const kd=cd+od,kt=ct+ot;if(kd>d||kt>t)continue;const key=kd+","+kt,val=st.v+lv,cur=nd.get(key);if(!cur||val>cur.v)nd.set(key,{v:val,ch:st.ch.concat([od?2:ot?3:1])});}}dp=nd;}
   const fin=dp.get(d+","+t);if(!fin)continue;if(!best||fin.v>best.v+1e-12||(Math.abs(fin.v-best.v)<1e-12&&price<best.price))best={v:fin.v,ch:fin.ch,price};}
  return best.ch.map((n,g)=>{const s=LOT[g].p.map((x,i)=>[x,i]).sort((a,b)=>b[0]-a[0]);const set=[false,false,false];for(let k=0;k<n;k++)set[s[k][1]]=true;return set;});}
 function lotStats(pk){const cov=pk.map((s,g)=>s.reduce((a,on,i)=>a+(on?LOT[g].p[i]:0),0));const p14=cov.reduce((a,c)=>a*c,1);let p13=0;
- for(let i=0;i<14;i++){let pr=1-cov[i];for(let j=0;j<14;j++)if(j!==i)pr*=cov[j];p13+=pr;}
+ for(let i=0;i<NL;i++){let pr=1-cov[i];for(let j=0;j<NL;j++)if(j!==i)pr*=cov[j];p13+=pr;}
  const comb=combosOf(pk);let d=0,t=0;pk.forEach(s=>{const n=s.filter(Boolean).length;if(n===2)d++;if(n===3)t++;});return{cov,p14,p13:p13+p14,comb,price:Math.max(4,2*comb),d,t};}
 function renderBudget(){$("budget").innerHTML=BUDGETS.map(b=>`<button type="button" class="pill" data-b="${b}" aria-pressed="${String(!custom&&b===budget)}">${brl(b).replace(",00","")}</button>`).join("");}
 function renderVolante(){const st=lotStats(picks),O=["1","X","2"];
@@ -264,6 +266,7 @@ const dB=(h,a)=>dist(Math.exp(BP.mu+BP.home+BT[h].att-BT[a].dfn),Math.exp(BP.mu+
 const NEXTB=Math.min(...BFX.map(f=>f.r)),BR35=BFX.map((f,i)=>i).filter(i=>BFX[i].r===NEXTB),BTRACK=BR35;
 const fixedB={};let resB=null,prevSigB=null;
 const OBJB=["acesso","rebaixamento"];
+const IDAB=(DATA.serieB&&DATA.serieB.playoff_ida)||{},VOLB=(DATA.serieB&&DATA.serieB.playoff_volta)||{},INFOB=(DATA.serieB&&DATA.serieB.playoff_info)||{};
 function simulateB(){
  const u=rng(4242),tit=new Float64Array(NB),dir=new Float64Array(NB),po=new Float64Array(NB),acc=new Float64Array(NB),z4=new Float64Array(NB),l6={},l16={};
  const A=new Float64Array(NB),Dm=new Float64Array(NB),P=new Float64Array(NB),V=new Float64Array(NB),SG=new Float64Array(NB),GP=new Float64Array(NB),tb=new Float64Array(NB);
@@ -282,7 +285,7 @@ function simulateB(){
   l6[P[idx[5]]]=(l6[P[idx[5]]]||0)+1;l16[P[idx[15]]]=(l16[P[idx[15]]]||0)+1;
   // playoffs (regra CBF 2026): 3º x 6º e 4º x 5º; ida na casa do pior colocado, volta na do melhor; empate no agregado: avança a melhor campanha
   Q.fill(0);Q[idx[0]]=1;Q[idx[1]]=1;
-  for(const [b,w] of [[idx[2],idx[5]],[idx[3],idx[4]]]){const wg=g(w,b,true)+g(w,b,false),bg=g(b,w,false)+g(b,w,true);Q[wg>bg?w:b]=1;}
+  for(const [b,w] of [[idx[2],idx[5]],[idx[3],idx[4]]]){const kk=BT[w].name+"|"+BT[b].name,ida=IDAB[kk],vol=VOLB[kk];const wg=(ida?ida[0]:g(w,b,true))+(vol?vol[0]:g(w,b,false)),bg=(ida?ida[1]:g(b,w,false))+(vol?vol[1]:g(b,w,true));Q[wg>bg?w:b]=1;}
   for(let i=0;i<NB;i++)acc[i]+=Q[i];
   for(let m=0;m<BTRACK.length;m++){const k=BTRACK[m],o=outc[k];oc[m][o]++;for(let sd=0;sd<2;sd++){const t=sd===0?BFX[k].h:BFX[k].a,L=lv[m][o][sd];if(Q[t])L[0]++;if(pos[t]>=16)L[1]++;}}}
  const prob=BT.map((t,i)=>({title:tit[i]/SIMS,dir:dir[i]/SIMS,po:po[i]/SIMS,acc:acc[i]/SIMS,z4:z4[i]/SIMS}));
@@ -309,9 +312,9 @@ function renderBFixtures(){$("bfixtures").innerHTML=BR35.map(k=>{const f=BFX[k],
  const b=(val,txt)=>`<button type="button" data-mb="${k}" data-v="${val}" aria-pressed="${String(val==="auto"?v===undefined:v===val)}">${txt}</button>`;
  return`<div class="fxrow"><div class="fxhead"><span>${esc(TB(h).name)} x ${esc(TB(a).name)}</span><span class="muted">${esc(f.data)}</span></div>${wdlBar(TB(h).name,TB(a).name,TB(h).code,TB(a).code,dB(h,a))}<div class="seg" role="group" aria-label="Resultado de ${esc(TB(h).name)} x ${esc(TB(a).name)}">${b("auto","Modelo")}${b(0,TB(h).code)}${b(1,"Empate")}${b(2,TB(a).code)}</div></div>`;}).join("");}
 function renderBracket(){const s=BT.map((t,i)=>i);const n=i=>esc(BT[s[i]].name);
- $("bracket").innerHTML=`<div class="fxrow"><div class="fxhead"><span>Se terminasse hoje</span><span class="muted">21 e 28/11</span></div>
-  <div class="note"><b>3º ${n(2)}</b> x <b>6º ${n(5)}</b></div><div class="note"><b>4º ${n(3)}</b> x <b>5º ${n(4)}</b></div>
-  <div class="note">Ida na casa do pior colocado, volta na casa do melhor. Empate no agregado: sobe quem fez a melhor campanha, sem pênaltis. ${n(0)} e ${n(1)} subiriam direto.</div></div>`;}
+ $("bracket").innerHTML=`<div class="fxrow"><div class="fxhead"><span>Playoffs decididos</span><span class="muted">Vila Nova e Fortaleza sobem</span></div>
+  <div class="note"><b>3º ${n(2)}</b> x <b>6º ${n(5)}</b>${INFOB[BT[s[5]].name+"|"+BT[s[2]].name]?" · "+esc(INFOB[BT[s[5]].name+"|"+BT[s[2]].name]):""}</div><div class="note"><b>4º ${n(3)}</b> x <b>5º ${n(4)}</b>${INFOB[BT[s[4]].name+"|"+BT[s[3]].name]?" · "+esc(INFOB[BT[s[4]].name+"|"+BT[s[3]].name]):""}</div>
+  <div class="note">Ida na casa do pior colocado, volta na casa do melhor. Empate no agregado: sobe quem fez a melhor campanha, sem pênaltis. ${n(0)} e ${n(1)} já subiram direto.</div></div>`;}
 function runB(){$("bstatus").textContent="Simulando…";
  setTimeout(()=>{const t0=performance.now();resB=simulateB();const ms=Math.round(performance.now()-t0);renderB();renderGames();renderTiles();
   const nf=Object.keys(fixedB).length;$("bstatus").textContent=`${nf0.format(SIMS)} temporadas simuladas em ${ms} ms${nf?` · ${nf} escolha${nf>1?"s":""} sua${nf>1?"s":""}`:""}`;},20);}
@@ -420,11 +423,11 @@ function renderTiles(){if(!result||!resB||!picks)return;const top=allLevs()[0],s
   {href:ROOT+"jogos-da-semana/",k:"Jogo mais decisivo",big:top?`${TT(tf.h).code} x ${TT(tf.a).code}`:"—",p:top?`Série ${top.lg}: muda em ${nf0.format(top.d*100)} p.p. a chance de ${top.obj} de ${TT(top.team).name}`:"Todos os jogos estão fixados",go:"Ver jogos"},
   {href:ROOT+"serie-b/",k:"Favorito ao acesso",big:pct(bAcc.p),p:`${bAcc.t.name}, somando acesso direto e playoffs da Série B`,go:"Ver Série B"},
   {href:ROOT+"acerto-2026/",k:"Acerto em 2026",big:DATA.bt2026?pct1(DATA.bt2026.A.acerto):"—",p:DATA.bt2026?`Palpites da Série A desde a 1ª rodada, só com o passado. Sempre o mandante: ${pct1(DATA.bt2026.A.ref_mandante)}.`:"",go:"Ver rodada a rodada"},
-  {href:ROOT+"loteca/",k:"Loteca da semana",big:oneIn(st.p14),p:"Chance de 14 acertos com o volante sugerido de R$ 16",go:"Montar volante"}];
+  {href:ROOT+"loteca/",k:"Loteca da semana",big:oneIn(st.p14),p:`Chance de ${NL} acertos com o volante sugerido de R$ 16`,go:"Montar volante"}];
  $("tiles").innerHTML=tiles.map(t=>`<a class="tile" href="${t.href}"><span class="eyebrow">${t.k}</span><span class="big num">${t.big}</span><p>${t.p}</p><span class="go">${t.go} →</span></a>`).join("");}
 
 // ---------- navegação ----------
-const VIEWS=["inicio", "brasileirao", "serieb", "copa-do-brasil", "libertadores", "sul-americana", "acerto", "jogos", "rankings", "loteca", "modelo", "base"];
+const VIEWS=["inicio", "brasileirao", "serieb", "copa-do-brasil", "libertadores", "sul-americana", "acerto", "linha", "jogos", "rankings", "loteca", "modelo", "base"];
 function drawPitch(c){const r=c.getBoundingClientRect();if(!r.width)return;const d=window.devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;
  const g=c.getContext("2d");g.scale(d,d);const W=r.width,H=r.height,cs=getComputedStyle(document.documentElement);
  g.clearRect(0,0,W,H);for(let x=0;x<W;x+=90){g.fillStyle=(x/90)%2?"rgba(255,255,255,0.025)":"rgba(0,0,0,0.05)";g.fillRect(x,0,90,H);}
