@@ -54,7 +54,7 @@ function simulate(){
   const sa=x1+x2,sb=y1+y2;if(sa!==sb)return sa>sb?t.a:t.b;return u()<.5?t.a:t.b;};
  const fin=(a,b)=>{const [x,y]=play(a,b,null);if(x!==y)return x>y?[a,b]:[b,a];return u()<.5?[a,b]:[b,a];};
  for(let s=0;s<SIMS;s++){
-  for(let i=0;i<N;i++){const t=TEAMS[i];A[i]=t.att+SIGMA*gauss(u);Dm[i]=t.dfn+SIGMA*gauss(u);P[i]=t.pts;V[i]=t.v;SG[i]=t.gp-t.gc;GP[i]=t.gp;tb[i]=u();}
+  for(let i=0;i<N;i++){const t=TEAMS[i];A[i]=t.att+SIGMA*gauss(u);Dm[i]=t.dfn+SIGMA*gauss(u);P[i]=t.pts;V[i]=t.v;SG[i]=t.gp-t.gc;GP[i]=t.gp;tb[i]=(t.desempate||0)*10+u();}
   for(let k=0;k<FX.length;k++){const f=FX[k],h=f.h,a=f.a;let gh,ga;
    if(fixed[k]!==undefined){gh=fixed[k]===2?0:1;ga=fixed[k]===0?0:1;}
    else{gh=poisson(Math.exp(MU+HOME+A[h]-Dm[a]),u);ga=poisson(Math.exp(MU+A[a]-Dm[h]),u);}
@@ -88,7 +88,7 @@ function simulate(){
 }
 
 // ---------- Brasileirão ----------
-const curOrder=TEAMS.map((t,i)=>i);
+const curOrder=TEAMS.map((t,i)=>i).sort((x,y)=>{const a=TEAMS[x],b=TEAMS[y];return b.pts-a.pts||b.v-a.v||(b.gp-b.gc)-(a.gp-a.gc)||b.gp-a.gp||(b.desempate||0)-(a.desempate||0);});
 function renderTitle(prob){const top=TEAMS.map((t,i)=>({t,p:prob[i].title})).sort((a,b)=>b.p-a.p).slice(0,5);const max=Math.max(top[0].p,.01);
  $("titlebars").innerHTML=top.map(o=>`<div class="tbar"><span>${esc(o.t.name)}</span><span class="track" role="img" aria-label="${esc(o.t.name)}: ${pct(o.p)}"><span class="fill" style="width:${(o.p/max*100).toFixed(1)}%"></span></span><span class="v num">${pct(o.p)}</span></div>`).join("");}
 function renderTable(prob){const prev=prevSig;
@@ -176,12 +176,12 @@ function renderCupViews(){if(!result)return;for(const v in CUPVIEW){const c=CUPV
  const ch=Object.entries(result.cups[c]).sort((a,b)=>b[1]-a[1]),fi=result.finals[c],mx=Math.max(ch[0][1],.01);
  const teams=[...new Set(CUPS[c].semis.flatMap(t=>[t.a,t.b]))];
  const rows=teams.map(n=>({n,c:result.cups[c][n]||0,f:fi[n]||0})).sort((a,b)=>b.c-a.c||b.f-a.f);
- el.innerHTML=`<div class="board"><div class="card tablebox"><div class="scroll">${TBL([{t:"Clube",l:1},{t:"Final"},{t:"Título"}],rows.map(r=>`<tr><td class="team">${esc(r.n)}${r.n in IX?"":' <span class="muted">(estrangeiro)</span>'}</td><td class="p c-sula"><i class="pb" style="--w:${(r.f*100).toFixed(1)}%"></i><span class="num">${r.f>=.9995?"Na final":r.f===0?"Eliminado":pct(r.f)}</span></td><td class="p c-title"><i class="pb" style="--w:${(r.c*100).toFixed(1)}%"></i><span class="num">${pct(r.c)}</span></td></tr>`))}</div>
+ el.innerHTML=`<div class="board"><div class="card tablebox"><div class="scroll">${TBL([{t:"Clube",l:1},{t:"Final"},{t:"Título"}],rows.map(r=>`<tr><td class="team">${esc(r.n)}${r.n in IX?"":' <span class="muted">(estrangeiro)</span>'}</td><td class="p c-sula"><i class="pb" style="--w:${(r.f*100).toFixed(1)}%"></i><span class="num">${CUPS[c].campeao&&r.n===CUPS[c].campeao?"Campeão":CUPS[c].campeao&&r.n===CUPS[c].vice?"Vice":r.f>=.9995?"Na final":r.f===0?"Eliminado":pct(r.f)}</span></td><td class="p c-title"><i class="pb" style="--w:${(r.c*100).toFixed(1)}%"></i><span class="num">${pct(r.c)}</span></td></tr>`))}</div>
   <div class="legend"><span>${nf0.format(SIMS)} simulações no seu navegador, as mesmas da Série A</span></div></div>
   <div class="card sim"><div><div class="eyebrow">Chance de título</div><h3>Favoritos</h3></div><div class="tbars">${ch.slice(0,4).map(([n,p])=>`<div class="tbar"><span>${esc(n)}</span><span class="track"><span class="fill" style="width:${(p/mx*100).toFixed(1)}%"></span></span><span class="v num">${pct(p)}</span></div>`).join("")}</div>
   <div class="eyebrow">Semifinais</div>${(I.semis||[]).map(s=>`<div class="fxrow"><div class="fxhead"><span>${esc(s.a)} x ${esc(s.b)}</span><span class="muted">${s.done?"Decidida":"Em disputa"}</span></div><div class="note">${esc(s.txt)}</div></div>`).join("")}
   <div class="fxrow"><div class="fxhead"><span>Final</span></div><div class="note">${esc(I.final||"")}</div></div>
-  <div class="fxrow"><div class="fxhead"><span>Efeito na Série A</span></div><div class="note">${esc(I.vagas||"")} ${c==="Copa do Brasil"?`Em ${pct(result.repasse[c])} das simulações o campeão já estaria entre os 5 primeiros da Série A, e a vaga desce para o próximo colocado.`:""}</div></div>
+  <div class="fxrow"><div class="fxhead"><span>Efeito na Série A</span></div><div class="note">${esc(I.vagas||"")} ${c==="Copa do Brasil"&&!CUPS[c].campeao?`Em ${pct(result.repasse[c])} das simulações o campeão já estaria entre os 5 primeiros da Série A, e a vaga desce para o próximo colocado.`:""}</div></div>
   <a class="btn ghost" href="${ROOT}serie-a/">Mudar resultados no simulador da Série A</a></div></div>`;}}
 
 // ---------- Acerto 2026 (backtest rodada a rodada) ----------
@@ -241,13 +241,13 @@ function optimize(maxPrice){let best=null;
 function lotStats(pk){const cov=pk.map((s,g)=>s.reduce((a,on,i)=>a+(on?LOT[g].p[i]:0),0));const p14=cov.reduce((a,c)=>a*c,1);let p13=0;
  for(let i=0;i<NL;i++){let pr=1-cov[i];for(let j=0;j<NL;j++)if(j!==i)pr*=cov[j];p13+=pr;}
  const comb=combosOf(pk);let d=0,t=0;pk.forEach(s=>{const n=s.filter(Boolean).length;if(n===2)d++;if(n===3)t++;});return{cov,p14,p13:p13+p14,comb,price:Math.max(4,2*comb),d,t};}
-function renderBudget(){$("budget").innerHTML=BUDGETS.map(b=>`<button type="button" class="pill" data-b="${b}" aria-pressed="${String(!custom&&b===budget)}">${brl(b).replace(",00","")}</button>`).join("");}
-function renderVolante(){const st=lotStats(picks),O=["1","X","2"];
+function renderBudget(){if(!NL)return;$("budget").innerHTML=BUDGETS.map(b=>`<button type="button" class="pill" data-b="${b}" aria-pressed="${String(!custom&&b===budget)}">${brl(b).replace(",00","")}</button>`).join("");}
+function renderVolante(){if(!NL){const v=$("volante"),bx=v&&(v.closest(".lot")||v.parentElement);if(bx)bx.innerHTML='<div class="card" style="padding:22px;display:grid;gap:8px"><div class="eyebrow">Loteca</div><h3>Temporada 2026 encerrada</h3><p class="note" style="font-size:14px">Não há mais jogos do futebol brasileiro em 2026. O volante volta com os jogos da temporada 2027.</p></div>';return;}const st=lotStats(picks),O=["1","X","2"];
  $("volante").innerHTML=LOT.map((g,i)=>{const n=picks[i].filter(Boolean).length;
   return`<div class="vrow"><span class="n num">${i+1}</span><span class="h" title="${esc(g.hn)}">${esc(g.hn)}</span><div class="cells" role="group" aria-label="Jogo ${i+1}: ${esc(g.hn)} x ${esc(g.an)}">${O.map((o,k)=>`<button type="button" class="cell" data-g="${i}" data-k="${k}" aria-pressed="${picks[i][k]}" aria-label="${o==="X"?"Empate":o==="1"?esc(g.hn):esc(g.an)}, ${pct(g.p[k])}"><b>${o}</b><small class="num">${pct(g.p[k])}</small></button>`).join("")}</div><span class="a" title="${esc(g.an)}">${esc(g.an)}${n===2?'<span class="vtag d">Duplo</span>':n===3?'<span class="vtag t">Triplo</span>':""}</span><span class="cov num">${pct(st.cov[i])}</span></div>`;}).join("");
  $("p14").textContent=oneIn(st.p14);$("p14s").textContent=pct(st.p14)+" por volante";$("p13").textContent=oneIn(st.p13);$("p13s").textContent=pct(st.p13)+" por volante";
  $("price").textContent=brl(st.price);$("combos").textContent=`${nf0.format(st.comb)} combinaç${st.comb>1?"ões":"ão"}`;$("dt").textContent=`${st.d} · ${st.t}`;
- $("lotnote").innerHTML=st.comb>864?`<b>Passou do limite.</b> Um volante aceita até 864 combinações. Tire um duplo ou triplo.`:custom?`Volante personalizado. A sugestão do modelo para ${brl(budget)} tinha chance de ${oneIn(lotStats(optimize(budget)).p14)} de fazer 14.`:`Sugestão do modelo: a maior chance de 14 acertos que cabe em ${brl(budget)}. Duplos e triplos foram para os jogos mais equilibrados.`;
+ $("lotnote").innerHTML=st.comb>864?`<b>Passou do limite.</b> Um volante aceita até 864 combinações. Tire um duplo ou triplo.`:custom?`Volante personalizado. A sugestão do modelo para ${brl(budget)} tinha chance de ${oneIn(lotStats(optimize(budget)).p14)} de fazer ${NL}.`:`Sugestão do modelo: a maior chance de ${NL} acertos que cabe em ${brl(budget)}. Duplos e triplos foram para os jogos mais equilibrados.`;
  $("voltext").value="Loteca · volante Oráculo (exemplo)\n"+LOT.map((g,i)=>`${String(i+1).padStart(2," ")}. ${g.hn} x ${g.an}: ${O.filter((o,k)=>picks[i][k]).join(" ")}`).join("\n")+`\nValor: ${brl(st.price)}`;}
 function setBudget(b){budget=b;custom=false;picks=optimize(b);renderBudget();renderVolante();}
 $("budget").addEventListener("click",e=>{const b=e.target.closest("button[data-b]");if(b)setBudget(+b.dataset.b);});
@@ -423,7 +423,7 @@ function renderTiles(){if(!result||!resB||!picks)return;const top=allLevs()[0],s
   {href:ROOT+"jogos-da-semana/",k:"Jogo mais decisivo",big:top?`${TT(tf.h).code} x ${TT(tf.a).code}`:"—",p:top?`Série ${top.lg}: muda em ${nf0.format(top.d*100)} p.p. a chance de ${top.obj} de ${TT(top.team).name}`:"Todos os jogos estão fixados",go:"Ver jogos"},
   {href:ROOT+"serie-b/",k:"Favorito ao acesso",big:pct(bAcc.p),p:`${bAcc.t.name}, somando acesso direto e playoffs da Série B`,go:"Ver Série B"},
   {href:ROOT+"acerto-2026/",k:"Acerto em 2026",big:DATA.bt2026?pct1(DATA.bt2026.A.acerto):"—",p:DATA.bt2026?`Palpites da Série A desde a 1ª rodada, só com o passado. Sempre o mandante: ${pct1(DATA.bt2026.A.ref_mandante)}.`:"",go:"Ver rodada a rodada"},
-  {href:ROOT+"loteca/",k:"Loteca da semana",big:oneIn(st.p14),p:`Chance de ${NL} acertos com o volante sugerido de R$ 16`,go:"Montar volante"}];
+  (NL?{href:ROOT+"loteca/",k:"Loteca da semana",big:oneIn(st.p14),p:`Chance de ${NL} acertos com o volante sugerido de R$ 16`,go:"Montar volante"}:{href:ROOT+"loteca/",k:"Loteca",big:"2027",p:"Temporada 2026 encerrada; o volante volta com os jogos de 2027",go:"Ver Loteca"})];
  $("tiles").innerHTML=tiles.map(t=>`<a class="tile" href="${t.href}"><span class="eyebrow">${t.k}</span><span class="big num">${t.big}</span><p>${t.p}</p><span class="go">${t.go} →</span></a>`).join("");}
 
 // ---------- navegação ----------
